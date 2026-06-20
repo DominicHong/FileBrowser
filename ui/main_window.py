@@ -44,6 +44,10 @@ class FileBrowserFileSystemModel(QFileSystemModel):
         super().__init__(parent)
         self._dir_sizes = {}  # Path -> int (bytes)
         self._thumbnail_provider = thumbnail_provider
+        if self._thumbnail_provider is not None:
+            self._thumbnail_provider.thumbnail_loaded.connect(
+                self._on_thumbnail_loaded
+            )
 
     # ------------------------------------------------------------------
     # 目录大小
@@ -103,6 +107,12 @@ class FileBrowserFileSystemModel(QFileSystemModel):
         """PySide6 未暴露 QFileSystemModel::refresh，通过重新设置 rootPath 触发刷新。"""
         self.setRootPath(self.rootPath())
 
+    def _on_thumbnail_loaded(self, file_path: str) -> None:
+        """缩略图后台提取完成，刷新对应行的图标列。"""
+        idx = self.index(file_path, 0)
+        if idx.isValid():
+            self.dataChanged.emit(idx, idx, [Qt.DecorationRole])
+
 
 class DirFirstSortProxyModel(QSortFilterProxyModel):
     """Proxy model that always sorts directories before files."""
@@ -137,7 +147,7 @@ class MainWindow(QMainWindow):
     def __init__(self, startup_dir: str = None):
         super().__init__()
         self.setWindowTitle("FileBrowser")
-        self.setWindowIcon(QIcon(str(Path(__file__).parent / "assets" / "tiger.png")))
+        self.setWindowIcon(QIcon(str(Path(__file__).parent.parent / "assets" / "tiger.png")))
         self.resize(WINDOW_WIDTH, WINDOW_HEIGHT)
 
         self._navigating = False
@@ -174,8 +184,9 @@ class MainWindow(QMainWindow):
         self.table = QTableView()
         self.table.setModel(self.table_proxy)
         self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(THUMBNAIL_SIZE + 4)
+        self.table.verticalHeader().setDefaultSectionSize(THUMBNAIL_SIZE)
         self.table.setIconSize(QSize(THUMBNAIL_SIZE, THUMBNAIL_SIZE))
+        self.table.setColumnWidth(0, 300)
         self.table.setDragDropMode(QTableView.DragDrop)
         self.table.setDefaultDropAction(Qt.MoveAction)
         self.table.setSelectionMode(QTableView.ExtendedSelection)
