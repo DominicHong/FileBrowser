@@ -182,6 +182,7 @@ class MainWindow(QMainWindow):
         self.tree.setDragDropMode(QTreeView.DragDrop)
         self.tree.setDefaultDropAction(Qt.MoveAction)
         self.tree.setSelectionMode(QTreeView.SingleSelection)
+        self.tree.setEditTriggers(QTreeView.NoEditTriggers)
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._show_tree_context_menu)
 
@@ -206,21 +207,19 @@ class MainWindow(QMainWindow):
 
         # 初始排序：目录在前，文件在后
         self.tree.sortByColumn(0, Qt.AscendingOrder)
-        self.table.sortByColumn(0, Qt.AscendingOrder)
+        self.table.sortByColumn(1, Qt.DescendingOrder)
 
         # 图表
         self.pie_chart = ChartWidget(title="子目录大小占比", chart_type="pie")
-        self.bar_chart = ChartWidget(title="文件类型大小 (MB)", chart_type="bar")
+        self.bar_chart = ChartWidget(title="文件类型大小 (GB)", chart_type="bar")
 
-        charts_container = QWidget()
-        charts_layout = QHBoxLayout(charts_container)
-        charts_layout.setContentsMargins(0, 0, 0, 0)
-        charts_layout.addWidget(self.pie_chart)
-        charts_layout.addWidget(self.bar_chart)
+        charts_splitter = QSplitter(Qt.Vertical)
+        charts_splitter.addWidget(self.pie_chart)
+        charts_splitter.addWidget(self.bar_chart)
 
-        right_splitter = QSplitter(Qt.Vertical)
+        right_splitter = QSplitter(Qt.Horizontal)
         right_splitter.addWidget(self.table)
-        right_splitter.addWidget(charts_container)
+        right_splitter.addWidget(charts_splitter)
         right_splitter.setSizes([RIGHT_SPLITTER_TOP_SIZE, RIGHT_SPLITTER_BOTTOM_SIZE])
 
         left_widget = QWidget()

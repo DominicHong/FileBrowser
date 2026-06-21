@@ -2,7 +2,7 @@ from PySide6.QtCharts import (
     QChart,
     QChartView,
     QPieSeries,
-    QBarSeries,
+    QHorizontalBarSeries,
     QBarSet,
     QBarCategoryAxis,
     QValueAxis,
@@ -47,35 +47,38 @@ class ChartWidget(QChartView):
         series = QPieSeries()
         total = sum(data.values())
         for label, size in sorted(data.items(), key=lambda x: x[1], reverse=True):
-            text = f"{label}\n{format_size(size)}"
+            text = f"{label}\n{format_size(size, unit='GB')}"
             slice_ = series.append(text, size)
             slice_.setLabelVisible(True)
         self.chart.addSeries(series)
         self.chart.legend().setAlignment(Qt.AlignRight)
 
     def _build_bar(self, data: dict):
-        # 只显示前 N 个最大的扩展名，单位为 MB
-        sorted_items = sorted(data.items(), key=lambda x: x[1], reverse=True)[:BAR_CHART_TOP_N]
+        # 只显示前 N 个最大的扩展名，单位为 GB；按升序排列，使最大的显示在最上方
+        sorted_items = sorted(data.items(), key=lambda x: x[1])[-BAR_CHART_TOP_N:]
         bar_set = QBarSet("大小")
         categories = []
         for label, size in sorted_items:
-            mb = size / (1024 * 1024)
-            bar_set.append(mb)
+            gb = size / (1024 * 1024 * 1024)
+            bar_set.append(gb)
             categories.append(label)
 
-        series = QBarSeries()
+        series = QHorizontalBarSeries()
         series.append(bar_set)
         self.chart.addSeries(series)
 
-        axis_x = QBarCategoryAxis()
-        axis_x.append(categories)
-        self.chart.addAxis(axis_x, Qt.AlignBottom)
-        series.attachAxis(axis_x)
-
-        axis_y = QValueAxis()
-        axis_y.setLabelFormat("%.0f")
-        axis_y.setTitleText("MB")
+        axis_y = QBarCategoryAxis()
+        axis_y.append(categories)
+        font = self.font()
+        font.setPointSize(12)
+        axis_y.setLabelsFont(font)
         self.chart.addAxis(axis_y, Qt.AlignLeft)
         series.attachAxis(axis_y)
+
+        axis_x = QValueAxis()
+        axis_x.setLabelFormat("%.2f")
+        axis_x.setTitleText("GB")
+        self.chart.addAxis(axis_x, Qt.AlignBottom)
+        series.attachAxis(axis_x)
 
         self.chart.legend().hide()
