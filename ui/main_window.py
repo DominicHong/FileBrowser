@@ -21,7 +21,12 @@ from PySide6.QtWidgets import (
 )
 
 from ui.chart_widget import ChartWidget
-from ui.thumbnail_provider import ThumbnailProvider, THUMBNAIL_SIZE, is_media_file
+from ui.thumbnail_provider import (
+    THUMBNAIL_HEIGHT,
+    THUMBNAIL_WIDTH,
+    ThumbnailProvider,
+    is_media_file,
+)
 from common.config import load_config, save_config
 from common.constants import (
     RIGHT_SPLITTER_BOTTOM_SIZE,
@@ -75,11 +80,14 @@ class FileBrowserFileSystemModel(QFileSystemModel):
         if not index.isValid():
             return super().data(index, role)
 
-        # Size 列：目录显示扫描得到的大小，文件显示默认大小
-        if index.column() == 1 and self.isDir(index):
+        # Size 列：统一以 GB 为单位显示
+        if index.column() == 1:
             if role == Qt.DisplayRole:
-                size = self._dir_sizes.get(Path(self.filePath(index)))
-                return format_size(size) if size is not None else "--"
+                if self.isDir(index):
+                    size = self._dir_sizes.get(Path(self.filePath(index)))
+                    return format_size(size, unit="GB") if size is not None else "--"
+                size = self.size(index)
+                return format_size(size, unit="GB")
             if role == Qt.TextAlignmentRole:
                 return Qt.AlignRight | Qt.AlignVCenter
 
@@ -184,9 +192,9 @@ class MainWindow(QMainWindow):
         self.table = QTableView()
         self.table.setModel(self.table_proxy)
         self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(THUMBNAIL_SIZE)
-        self.table.setIconSize(QSize(THUMBNAIL_SIZE, THUMBNAIL_SIZE))
-        self.table.setColumnWidth(0, 300)
+        self.table.verticalHeader().setDefaultSectionSize(THUMBNAIL_HEIGHT)
+        self.table.setIconSize(QSize(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT))
+        self.table.setColumnWidth(0, THUMBNAIL_WIDTH + 100)
         self.table.setDragDropMode(QTableView.DragDrop)
         self.table.setDefaultDropAction(Qt.MoveAction)
         self.table.setSelectionMode(QTableView.ExtendedSelection)
@@ -194,6 +202,7 @@ class MainWindow(QMainWindow):
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._show_table_context_menu)
         self.table.doubleClicked.connect(self._on_table_double_clicked)
+        self.tree.doubleClicked.connect(self._on_tree_double_clicked)
 
         # 初始排序：目录在前，文件在后
         self.tree.sortByColumn(0, Qt.AscendingOrder)
@@ -330,7 +339,6 @@ class MainWindow(QMainWindow):
 
         self._file_ops.refresh_requested.connect(self._refresh)
 
-        self.tree.selectionModel().currentChanged.connect(self._on_tree_selection_changed)
 
         # 初始化动作状态
         self.back_action.setEnabled(self._navigation.can_go_back())
@@ -357,10 +365,10 @@ class MainWindow(QMainWindow):
         menu.addAction(self.show_action)
         menu.exec(self.table.viewport().mapToGlobal(pos))
 
-    def _on_tree_selection_changed(self, current, previous):
-        if not current.isValid() or self._navigating:
+    def _on_tree_double_clicked(self, index):
+        if not index.isValid() or self._navigating:
             return
-        source_index = self.dir_proxy.mapToSource(current)
+        source_index = self.dir_proxy.mapToSource(index)
         if self.model.isDir(source_index):
             self._navigation.navigate_to(self.model.filePath(source_index), record=True)
         else:

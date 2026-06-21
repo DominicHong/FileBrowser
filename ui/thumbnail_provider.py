@@ -38,7 +38,8 @@ VIDEO_EXTENSIONS: set[str] = {
     ".mpeg", ".3gp", ".3g2", ".ogv", ".ts", ".m2ts", ".mts", ".vob", ".divx",
 }
 
-THUMBNAIL_SIZE = 150
+THUMBNAIL_WIDTH = 160
+THUMBNAIL_HEIGHT = 120
 
 
 # ------------------------------------------------------------------
@@ -419,9 +420,14 @@ class ThumbnailProvider(QObject):
     thumbnail_loaded = Signal(str)
     _thumbnail_extracted = Signal(str, object)
 
-    def __init__(self, size: int = THUMBNAIL_SIZE, parent=None):
+    def __init__(
+        self,
+        width: int = THUMBNAIL_WIDTH,
+        height: int = THUMBNAIL_HEIGHT,
+        parent=None,
+    ):
         super().__init__(parent)
-        self._size = QSize(size, size)
+        self._size = QSize(width, height)
         self._cache: dict[str, QIcon] = {}
         self._pending: set[str] = set()
         self._pool = QThreadPool(self)
